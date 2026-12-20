@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Расписание</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><text x='50' y='48' font-size='26' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>T1Ran</text><text x='50' y='72' font-size='13' text-anchor='middle' fill='%23aaaaaa' font-family='sans-serif'>Расписание</text></svg>">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    background:#050505; color:#fff;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height:100vh; padding:16px;
+    display:flex; flex-direction:column; gap:14px;
+    position:relative; overflow-x:hidden;
+  }
+
+  body::before {
+    content:""; position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,.10), transparent 45%),
+      radial-gradient(circle at 85% 20%, rgba(220,225,235,.08), transparent 45%),
+      radial-gradient(circle at 50% 90%, rgba(200,210,225,.07), transparent 50%);
+    animation: bgShift 14s ease-in-out infinite alternate;
+  }
+  @keyframes bgShift {
+    0% { opacity:.8; }
+    100% { opacity:1; }
+  }
+
+  #particles { position:fixed; inset:0; z-index:9998; pointer-events:none; }
+  .content { position:relative; z-index:1; display:flex; flex-direction:column; gap:14px; width:100%; }
+
+  /* ===== ЗАГРУЗКА ===== */
+  #loader {
+    position:fixed; inset:0; z-index:9999; background:#050505;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; transition:opacity .7s ease, visibility .7s ease;
+  }
+  #loader.hidden { opacity:0; visibility:hidden; }
+  .loader-title {
+    font-size:34px; font-weight:800; letter-spacing:2px;
+    background:linear-gradient(90deg,#ffffff,#9ca3af,#ffffff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  .loader-sub { font-size:14px; letter-spacing:4px; text-transform:uppercase; color:#9ca3af; animation:fade 1.4s ease-in-out infinite; }
+  .loader-bar { width:140px; height:3px; background:#1f1f1f; overflow:hidden; border-radius:3px; }
+  .loader-bar::after {
+    content:""; display:block; width:40%; height:100%;
+    background:linear-gradient(90deg,#ffffff,#9ca3af,#ffffff);
+    animation:slide 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  @keyframes fade { 0%,100%{opacity:.3} 50%{opacity:.9} }
+  @keyframes slide { 0%{transform:translateX(-100%)} 100%{transform:translateX(350%)} }
+
+  /* ===== КАРТОЧКИ + ПОЯВЛЕНИЕ ===== */
+  .card {
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:18px; padding:16px;
+    background:linear-gradient(145deg, rgba(28,28,30,.95), rgba(14,14,16,.95));
+    box-shadow:0 8px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter:blur(6px);
+    position:relative; overflow:hidden;
+    animation: cardIn .6s cubic-bezier(.22,1,.36,1) both;
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  }
+  .card:active { transform: scale(.985); }
+  .card::after {
+    content:""; position:absolute; top:-40%; right:-30%;
+    width:120px; height:120px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,.10), transparent 70%);
+    pointer-events:none;
+  }
+  @keyframes cardIn {
+    from { opacity:0; transform: translateY(18px) scale(.98); }
+    to { opacity:1; transform: translateY(0) scale(1); }
+  }
+  .card:nth-child(1) { animation-delay: .05s; }
+  .card:nth-child(2) { animation-delay: .12s; }
+
+  .label { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:#9ca3af; margin-bottom:8px; }
+  .big {
+    font-size:26px; font-weight:800; line-height:1.15;
+    background:linear-gradient(90deg,#ffffff,#d1d5db);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .sub { font-size:16px; color:#cbd5e1; margin-top:6px; font-weight:500; }
+  .time { font-size:15px; color:#e5e7eb; margin-top:10px; font-variant-numeric:tabular-nums; }
+  .countdown { font-size:13px; color:#ffffff; margin-top:4px; font-weight:600; opacity:.85; }
+  .row { display:flex; gap:14px; }
+  .col { flex:1; display:flex; flex-direction:column; gap:14px; }
+  .now { border-color:rgba(255,255,255,.5); box-shadow:0 0 24px rgba(255,255,255,.12); }
+  .now .big { font-size:22px; background:linear-gradient(90deg,#fff,#e5e7eb); -webkit-background-clip:text; background-clip:text; }
+  .empty { color:#6b7280; font-size:15px; }
+
+  .bus { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); font-variant-numeric:tabular-nums; transition: transform .2s ease, background .2s ease; }
+  .bus:last-child { border-bottom:none; }
+  .bus:active { transform: translateX(4px); }
+  .bus .num { color:#9ca3af; font-size:13px; }
+  .bus .t { font-size:18px; font-weight:700; color:#fff; }
+  .bus .in { font-size:12px; color:#d1d5db; font-weight:600; }
+
+  .toggle { display:flex; gap:6px; margin-bottom:10px; }
+  .toggle-btn {
+    flex:1; padding:7px 10px; border-radius:10px; font-size:13px; font-weight:600;
+    background:rgba(255,255,255,.06); color:#9ca3af; border:1px solid rgba(255,255,255,.12);
+    cursor:pointer; transition: all .25s ease;
+  }
+  .toggle-btn:active { transform: scale(.95); }
+  .toggle-btn.active {
+    background:linear-gradient(135deg,#ffffff,#d1d5db); color:#111; border-color:transparent;
+    box-shadow:0 0 14px rgba(255,255,255,.35);
+  }
+
+  .btn-all {
+    width:100%; padding:15px; color:#111; border:none; border-radius:16px;
+    font-size:16px; font-weight:700; cursor:pointer;
+    background:linear-gradient(135deg,#ffffff,#d1d5db,#ffffff);
+    background-size:200% 200%; animation:btnGrad 5s ease infinite;
+    box-shadow:0 0 20px rgba(255,255,255,.3);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .btn-all:active { transform: scale(.97); box-shadow:0 0 10px rgba(255,255,255,.2); }
+  @keyframes btnGrad { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+
+  /* ===== ПАНЕЛЬ ===== */
+  .overlay {
+    position:fixed; inset:0; z-index:100;
+    background:linear-gradient(180deg,#0a0a0b,#141416);
+    display:none; flex-direction:column; height:100dvh; overflow:hidden;
+    animation: overlayIn .35s cubic-bezier(.22,1,.36,1) both;
+  }
+  .overlay.open { display:flex; }
+  @keyframes overlayIn {
+    from { opacity:0; transform: translateY(30px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+  .overlay-header {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px; flex-shrink:0; border-bottom:1px solid rgba(255,255,255,.1);
+  }
+  .overlay-title {
+    font-size:18px; font-weight:800;
+    background:linear-gradient(90deg,#ffffff,#9ca3af);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .close-btn {
+    background:rgba(255,255,255,.08); color:#fff; border:1px solid rgba(255,255,255,.18);
+    border-radius:10px; padding:8px 14px; font-size:14px; cursor:pointer;
+    transition: all .2s ease;
+  }
+  .close-btn:active { transform: scale(.94); background:rgba(255,255,255,.16); }
+  .tabs {
+    display:flex; gap:6px; overflow-x:auto; flex-shrink:0;
+    padding:10px 16px; border-bottom:1px solid rgba(255,255,255,.08);
+    -webkit-overflow-scrolling:touch;
+  }
+  .tab {
+    flex-shrink:0; padding:8px 12px; background:rgba(255,255,255,.06); color:#9ca3af;
+    border:1px solid rgba(255,255,255,.12); border-radius:10px; font-size:14px; cursor:pointer; white-space:nowrap;
+    transition: all .25s ease;
+  }
+  .tab:active { transform: scale(.94); }
+  .tab.active {
+    background:linear-gradient(135deg,#ffffff,#d1d5db); color:#111; border-color:transparent; font-weight:700;
+    box-shadow:0 0 12px rgba(255,255,255,.35);
+    animation: tabPop .35s cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes tabPop { 0%{transform:scale(.9)} 100%{transform:scale(1)} }
+  .subswitch { display:none; gap:6px; padding:10px 16px; border-bottom:1px solid rgba(255,255,255,.08); flex-shrink:0; }
+  .subtab {
+    flex:1; padding:8px 12px; background:rgba(255,255,255,.06); color:#9ca3af;
+    border:1px solid rgba(255,255,255,.12); border-radius:10px; font-size:13px; cursor:pointer; text-align:center;
+    transition: all .25s ease;
+  }
+  .subtab:active { transform: scale(.95); }
+  .subtab.active {
+    background:linear-gradient(135deg,#ffffff,#d1d5db); color:#111; border-color:transparent; font-weight:700;
+  }
+  .tab-content {
+    flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:16px; display:flex; flex-direction:column; gap:10px;
+  }
+  .item {
+    border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:12px;
+    background:rgba(255,255,255,.04);
+    animation: itemIn .35s cubic-bezier(.22,1,.36,1) both;
+    transition: transform .2s ease, background .2s ease;
+  }
+  .item:active { transform: scale(.98); background:rgba(255,255,255,.08); }
+  @keyframes itemIn {
+    from { opacity:0; transform: translateY(10px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+  .item:nth-child(1){animation-delay:.02s}
+  .item:nth-child(2){animation-delay:.04s}
+  .item:nth-child(3){animation-delay:.06s}
+  .item:nth-child(4){animation-delay:.08s}
+  .item:nth-child(5){animation-delay:.10s}
+  .item:nth-child(6){animation-delay:.12s}
+  .item .name { font-size:16px; font-weight:700; color:#fff; }
+  .item .meta { font-size:14px; color:#cbd5e1; margin-top:4px; }
+  .item .tt { font-size:14px; color:#e5e7eb; margin-top:4px; font-variant-numeric:tabular-nums; }
+
+  @media (max-width:420px) {
+    .row { flex-direction:column; }
+    .big { font-size:22px; }
+  }
+</style>
+</head>
+<body>
+
+  <div id="loader">
+    <div class="loader-title">T1Ran</div>
+    <div class="loader-bar"></div>
+    <div class="loader-sub">Расписание</div>
+  </div>
+
+  <canvas id="particles"></canvas>
+
+  <div class="content">
+    <div class="card now" id="nowCard">
+      <div class="label">Сейчас идёт</div>
+      <div id="nowContent" class="empty">—</div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <div class="card">
+          <div class="label">Следующий урок</div>
+          <div class="big" id="nextName">—</div>
+          <div class="sub" id="nextRoom">—</div>
+          <div class="time" id="nextTime">—</div>
+          <div class="countdown" id="nextCountdown">—</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="label">Допы</div>
+          <div id="dopContent" class="empty">—</div>
+        </div>
+        <div class="card">
+          <div class="label">Автобусы</div>
+          <div class="toggle">
+            <button class="toggle-btn active" id="homeSchool" onclick="setHomeBus('school')">Школа</button>
+            <button class="toggle-btn" id="homeHome" onclick="setHomeBus('home')">Дом</button>
+          </div>
+          <div id="busContent" class="empty">—</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-all" onclick="openOverlay()">Всё расписание</button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="overlay-header">
+      <div class="overlay-title">Всё расписание</div>
+      <button class="close-btn" onclick="closeOverlay()">Закрыть</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="subswitch" id="subswitch">
+      <button class="subtab active" id="subSchool" onclick="setBusSource('school')">Школа</button>
+      <button class="subtab" id="subHome" onclick="setBusSource('home')">Дом</button>
+    </div>
+    <div class="tab-content" id="tabContent"></div>
+  </div>
+
+<script>
+// ===== РАСПИСАНИЕ =====
+const DAYS = {
+  1: { name:"Понедельник",
+    lessons: [
+      ["08:30","09:15","Разговоры о важном","205"],
+      ["09:30","10:15","География","310"],
+      ["10:30","11:15","Практикум по математике","201"],
+      ["11:30","12:15","Русский язык","209"],
+      ["12:35","13:20","История","302"],
+      ["13:40","14:25","Физика","205"]
+    ],
+    dops: [["19:20","Английский и русский"]]
+  },
+  2: { name:"Вторник",
+    lessons: [
+      ["08:30","09:15","Литература","209"],
+      ["09:30","10:15","Русский язык","209"],
+      ["10:30","11:15","История","302"],
+      ["11:30","12:15","Английский язык","210"],
+      ["12:35","13:20","Музыка","301"],
+      ["13:40","14:25","Математика","201"]
+    ],
+    dops: [["17:20","Бассейн"]]
+  },
+  3: { name:"Среда",
+    lessons: [
+      ["08:30","09:15","Литература","209"],
+      ["09:30","10:15","Физра","306"],
+      ["10:30","11:15","Английский язык","302"],
+      ["11:30","12:15","История","201"],
+      ["12:35","13:20","Математика","201"],
+      ["13:40","14:25","Русский язык","209"]
+    ],
+    dops: []
+  },
+  4: { name:"Четверг",
+    lessons: [
+      ["08:30","09:15","Литература","209"],
+      ["09:30","10:15","Изо","102"],
+      ["10:30","11:15","Труды","110"],
+      ["11:30","12:15","Труды","110"],
+      ["12:35","13:20","Математика","201"],
+      ["13:40","14:25","Английский","310"],
+      ["14:40","15:25","Русский язык","209"]
+    ],
+    dops: [["18:20","Английский, русский"]]
+  },
+  5: { name:"Пятница",
+    lessons: [
+      ["08:30","09:15","Биология","310"],
+      ["09:30","10:15","Русский язык","209"],
+      ["10:30","11:15","Математика","201"],
+      ["11:30","12:15","Физра","306"],
+      ["12:35","13:20","Математика","201"],
+      ["13:40","14:25","Русский язык","209"]
+    ],
+    dops: [["17:20","Бассейн"]]
+  }
+};
+
+const BUSES_SCHOOL = [
+  "06:34","06:54","07:14","07:30","07:46","08:02","08:18","08:34","08:49",
+  "09:05","09:21","09:54","10:28","10:57","11:26","11:54","12:14","12:34",
+  "12:54","13:14","13:39","13:54","14:14","14:34","14:54","15:14","15:39",
+  "16:04","16:24","16:44","17:04","17:24","17:49","18:09","18:29","18:49",
+  "19:19","19:54","20:29","21:04","21:39","22:14"
+];
+
+const BUSES_HOME = [
+  "05:55","06:15","06:34","06:48","07:01","07:16","07:30","07:44","07:58",
+  "08:14","08:30","08:48","09:19","09:50","10:21","10:52","11:23","11:54",
+  "12:25","12:56","13:27","13:58","14:29","15:00","15:31","16:02","16:18",
+  "16:34","16:50","17:06","17:22","17:38","17:54","18:10","18:26","18:49",
+  "19:13","19:38","20:04","20:30","20:56","21:22"
+];
+
+const TUTORS = [
+  { day:"Пн", time:"19:20", name:"Английский и русский", place:"доп" },
+  { day:"Вт", time:"17:20", name:"Бассейн", place:"доп" },
+  { day:"Чт", time:"18:20", name:"Английский, русский", place:"доп" },
+  { day:"Пт", time:"17:20", name:"Бассейн", place:"доп" }
+];
+
+// ===== УТИЛИТЫ =====
+function toMin(t){ const [h,m]=t.split(":").map(Number); return h*60+m; }
+function nowMin(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
+function diffText(min){
+  if(min<=0) return "уже идёт";
+  const h=Math.floor(min/60), m=min%60;
+  if(h>0) return "через "+h+" ч "+(m?m+" мин":"");
+  return "через "+m+" мин";
+}
+function todayKey(){ const d=new Date().getDay(); return d===0||d===6?null:d; }
+
+// ===== ГЛАВНЫЙ ЭКРАН =====
+function render(){
+  const key = todayKey();
+  const now = nowMin();
+  const day = key ? DAYS[key] : null;
+
+  const nowEl = document.getElementById("nowContent");
+  let current = null;
+  if(day){
+    for(const l of day.lessons){
+      if(now>=toMin(l[0]) && now<toMin(l[1])){ current={...l,type:"урок"}; break; }
+    }
+    if(!current){
+      for(const d of day.dops){
+        if(now>=toMin(d[0]) && now<toMin(d[0])+45){ current={...d,type:"доп"}; break; }
+      }
+    }
+  }
+  if(current){
+    nowEl.className="";
+    if(current.type==="урок"){
+      nowEl.innerHTML = `<div class="big">${current[2]}</div>
+        <div class="sub">каб. ${current[3]}</div>
+        <div class="time">${current[0]} – ${current[1]}</div>
+        <div class="countdown">до конца: ${diffText(toMin(current[1])-now).replace("через ","")}</div>`;
+    } else {
+      nowEl.innerHTML = `<div class="big">${current[1]}</div>
+        <div class="sub">доп</div>
+        <div class="time">начало ${current[0]}</div>`;
+    }
+  } else {
+    nowEl.className="empty";
+    nowEl.textContent = key ? "Сейчас ничего нет" : "Выходной";
+  }
+
+  const nextName=document.getElementById("nextName");
+  const nextRoom=document.getElementById("nextRoom");
+  const nextTime=document.getElementById("nextTime");
+  const nextCd=document.getElementById("nextCountdown");
+  let next=null;
+  if(day){
+    for(const l of day.lessons){
+      if(toMin(l[0])>now){ next=l; break; }
+    }
+  }
+  if(next){
+    nextName.textContent=next[2];
+    nextRoom.textContent="кабинет "+next[3];
+    nextTime.textContent=next[0]+" – "+next[1];
+    nextCd.textContent=diffText(toMin(next[0])-now);
+  } else {
+    nextName.textContent="—"; nextRoom.textContent=""; nextTime.textContent="";
+    nextCd.textContent= key?"Уроков больше нет":"Выходной";
+  }
+
+  const dopEl=document.getElementById("dopContent");
+  if(day && day.dops.length){
+    const upcoming=day.dops.filter(d=>toMin(d[0])+45>now);
+    if(upcoming.length){
+      dopEl.className="";
+      dopEl.innerHTML = upcoming.map(d=>
+        `<div class="big" style="font-size:18px">${d[1]}</div>
+         <div class="time">начало в ${d[0]}</div>
+         <div class="countdown">${diffText(toMin(d[0])-now)}</div>`
+      ).join("<hr style='border:none;border-top:1px solid rgba(255,255,255,.1);margin:10px 0'>");
+    } else {
+      dopEl.className="empty"; dopEl.textContent="Допы на сегодня закончились";
+    }
+  } else {
+    dopEl.className="empty";
+    dopEl.textContent = key ? "Допов нет" : "Выходной";
+  }
+
+  const busEl=document.getElementById("busContent");
+  const list = homeBusSource === "home" ? BUSES_HOME : BUSES_SCHOOL;
+  const upcomingBuses=list.filter(t=>toMin(t)>now).slice(0,2);
+  if(upcomingBuses.length){
+    busEl.className="";
+    busEl.innerHTML = upcomingBuses.map(t=>
+      `<div class="bus">
+         <span class="num">№ 1064</span>
+         <span class="t">${t}</span>
+         <span class="in">${diffText(toMin(t)-now)}</span>
+       </div>`
+    ).join("");
+  } else {
+    busEl.className="empty";
+    busEl.textContent="Автобусов больше нет";
+  }
+}
+
+// ===== ПЕРЕКЛЮЧАТЕЛЬ НА ГЛАВНОЙ =====
+let homeBusSource = "school";
+function setHomeBus(src){
+  homeBusSource = src;
+  document.getElementById("homeSchool").classList.toggle("active", src==="school");
+  document.getElementById("homeHome").classList.toggle("active", src==="home");
+  render();
+}
+
+// ===== ПАНЕЛЬ =====
+const TABS = [
+  { id:"1", title:"Пн" }, { id:"2", title:"Вт" }, { id:"3", title:"Ср" },
+  { id:"4", title:"Чт" }, { id:"5", title:"Пт" },
+  { id:"tutors", title:"Репетиторы" },
+  { id:"buses", title:"Автобусы" }
+];
+let activeTab = "1";
+let busSource = "school";
+
+function openOverlay(){
+  document.getElementById("overlay").classList.add("open");
+  buildTabs();
+  renderTab(activeTab);
+}
+function closeOverlay(){
+  document.getElementById("overlay").classList.remove("open");
+}
+function buildTabs(){
+  const el = document.getElementById("tabs");
+  el.innerHTML = TABS.map(t=>
+    `<button class="tab ${t.id===activeTab?'active':''}" onclick="switchTab('${t.id}')">${t.title}</button>`
+  ).join("");
+  document.getElementById("subswitch").style.display = (activeTab === "buses") ? "flex" : "none";
+}
+function switchTab(id){
+  activeTab = id;
+  buildTabs();
+  renderTab(id);
+}
+function setBusSource(src){
+  busSource = src;
+  document.getElementById("subSchool").classList.toggle("active", src==="school");
+  document.getElementById("subHome").classList.toggle("active", src==="home");
+  renderTab("buses");
+}
+function renderTab(id){
+  const el = document.getElementById("tabContent");
+  if(id === "tutors"){
+    el.innerHTML = TUTORS.map(t=>
+      `<div class="item">
+         <div class="name">${t.name}</div>
+         <div class="meta">${t.day} · ${t.place||""}</div>
+         <div class="tt">${t.time}</div>
+       </div>`
+    ).join("");
+    return;
+  }
+  if(id === "buses"){
+    const list = (busSource === "home") ? BUSES_HOME : BUSES_SCHOOL;
+    el.innerHTML = list.map(t=>
+      `<div class="item">
+         <div class="name">№ 1064</div>
+         <div class="tt">${t}</div>
+       </div>`
+    ).join("");
+    return;
+  }
+  const day = DAYS[id];
+  let html = "";
+  day.lessons.forEach((l,i)=>{
+    html += `<div class="item">
+      <div class="name">${i+1}. ${l[2]}</div>
+      <div class="meta">кабинет ${l[3]}</div>
+      <div class="tt">${l[0]} – ${l[1]}</div>
+    </div>`;
+  });
+  if(day.dops.length){
+    day.dops.forEach(d=>{
+      html += `<div class="item" style="border-color:rgba(255,255,255,.35)">
+        <div class="name">Доп: ${d[1]}</div>
+        <div class="tt">начало в ${d[0]}</div>
+      </div>`;
+    });
+  }
+  el.innerHTML = html;
+}
+
+// ===== ЧАСТИЦЫ =====
+(function(){
+  const canvas = document.getElementById("particles");
+  const ctx = canvas.getContext("2d");
+  let W, H, particles = [];
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const COUNT = Math.max(60, Math.min(220, Math.floor(W * H / 4000)));
+  for(let i=0; i<COUNT; i++){
+    particles.push({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*1.8 + 0.4,
+      vx: (Math.random()-0.5)*0.35,
+      vy: (Math.random()-0.5)*0.35,
+      a: Math.random()*0.6 + 0.2
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    for(const p of particles){
+      p.x += p.vx; p.y += p.vy;
+      if(p.x<0) p.x=W; if(p.x>W) p.x=0;
+      if(p.y<0) p.y=H; if(p.y>H) p.y=0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,255,255,"+p.a+")";
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ===== ЗАГРУЗКА =====
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    document.getElementById("loader").classList.add("hidden");
+  }, 900);
+});
+
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>
